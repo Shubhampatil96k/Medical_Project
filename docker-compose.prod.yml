@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: symptocare_ai_postgres_prod
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123
+      POSTGRES_DB: symptocare_ai_pro_db_prod
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    networks:
+      - symptocare_ai_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: symptocare_ai_backend_prod
+    restart: always
+    environment:
+      PORT: 5000
+      DATABASE_URL: postgresql://postgres:123@postgres:5432/symptocare_ai_pro_db_prod?schema=public
+      JWT_ACCESS_SECRET: SymptoCare AI_pro_access_token_secret_string_key_32_chars_prod
+      JWT_REFRESH_SECRET: SymptoCare AI_pro_refresh_token_secret_string_key_32_chars_prod
+      NODE_ENV: production
+    depends_on:
+      - postgres
+    volumes:
+      - uploads_data:/app/uploads
+    networks:
+      - symptocare_ai_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: symptocare_ai_frontend_prod
+    restart: always
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost/api/v1
+      NODE_ENV: production
+    depends_on:
+      - backend
+    networks:
+      - symptocare_ai_net
+
+  nginx:
+    image: nginx:alpine
+    container_name: symptocare_ai_nginx_prod
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - uploads_data:/app/uploads:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - symptocare_ai_net
+
+volumes:
+  pgdata_prod:
+    driver: local
+  uploads_data:
+    driver: local
+
+networks:
+  symptocare_ai_net:
+    driver: bridge
